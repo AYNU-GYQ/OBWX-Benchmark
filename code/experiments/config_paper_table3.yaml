@@ -1,0 +1,104 @@
+# ============================================================
+# 论文 Table 3 统一配方（隔离固化版，专供审稿实验使用）
+# ============================================================
+# 本文件不是根 config.yaml 的替代品，也不被原训练命令读取。
+# 它只由 experiments/ 下的实验模块显式加载，用于消除根 config.yaml
+# 的已知漂移（lr_scale_backbone=0.1 / hidden_dims=[512] / frozen）。
+# 任何 HPO / 消融实验前必须以此为准，否则测的不是论文配方。
+# 配方来源：主稿 Table 3 + 11-29 实验设计方案 §0/§4.2。
+
+dataset:
+  name: "OBWX"
+  version: "v1.0"
+
+data:
+  raw_root: "./data/obwx_raw"
+  processed_root: "./data/obwx_processed"
+  expected:
+    total_classes: 6650
+    test_classes: 3447
+    min_test_samples: 12000
+    train_nonempty_probe_classes: 30
+
+output:
+  # 关键隔离：所有产物写到 experiments/output/ 下，绝不覆盖原 output/models|results
+  model_save_path: "./experiments/output/_shared/models"
+  results_path: "./experiments/output/_shared/results"
+  logs_path: "./experiments/output/_shared/logs"
+
+training:
+  batch_size: 64
+  epochs: 80
+  num_workers: 0
+  pin_memory: true
+
+optimizer:
+  type: "AdamW"
+  lr: 0.0001
+  weight_decay: 0.00001
+  # 论文 Table 3：分层学习率全部 1.0（消除根 config 的 0.1 漂移）
+  lr_scale_backbone: 1.0
+  lr_scale_head: 1.0
+  lr_scale_transformer: 1.0
+  lr_scale_cnn: 1.0
+
+augmentation:
+  train:
+    image_size: 224
+    horizontal_flip_prob: 0.0
+    rotation_limit: 5
+    rotation_prob: 0.3
+    brightness_limit: 0.1
+    contrast_limit: 0.1
+    brightness_prob: 0.3
+  val:
+    image_size: 224
+
+split:
+  train_ratio: 0.70
+  val_ratio: 0.15
+  test_ratio: 0.15
+  min_images_per_class: 15
+  max_images_per_class: 20
+
+# 论文 Table 3 头配置：full / [512,256] GELU / dropout 0.2,0.1
+default_model_config:
+  freeze_strategy: "full"
+  hidden_dims: [512, 256]
+  dropout_rates: [0.2, 0.1]
+  activation: "gelu"
+  attention_dropout: 0.0
+
+scheduler:
+  type: "CosineWarmRestarts"
+  T_0: 10
+  T_mult: 2
+  eta_min: 0.000001
+  per_batch: false
+
+random_seed: 42
+device: "cuda"
+use_layerwise_lr: true
+best_val_threshold: 0.1
+grad_clip_norm: 1.0
+unfreeze_epoch: 3
+lr_reduce_factor: 0.5
+
+image_extensions:
+  - ".jpg"
+  - ".jpeg"
+  - ".png"
+
+# ---- 审稿实验专属开关（原 config 无这些键，仅本包读取） ----
+review_experiments:
+  # E3 长尾四臂
+  loss: "ce"                       # ce | cb | decoupled
+  cb_beta: 0.999                   # effective-number beta；敏感性 {0.5,1.0}
+  aug_target: 15                   # A1=15；A0=0（无增强，需类别均匀 sampler）
+  decoupled_tau: 1.0               # logit adjustment τ
+  # E4 线性头
+  head_type: "mlp"                 # mlp | linear
+  # E6 HPO 网格（screening 用）
+  lr_grid: [0.00005, 0.0001, 0.0002]
+  wd_grid: [0.00001, 0.0001]
+  schedule_grid: ["CosineWarmRestarts", "CosineAnnealingLR"]

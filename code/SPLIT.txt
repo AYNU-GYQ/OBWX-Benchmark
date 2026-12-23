@@ -1,0 +1,8 @@
+划分指纹（用于核对两边测试集是否一致）
+processed_root      : /workspace/OBWX/data/obwx_processed
+test 目录文件数     : 3447
+test 文件清单 md5   : 796c6f8de6455526f27a170be5a756c0
+class_mapping 键    : ['class_to_idx', 'dataset_name', 'dataset_version', 'idx_to_class', 'total_classes', 'total_test', 'total_train', 'total_val']
+total_train        : 118359
+total_val          : 9539
+total_test         : 12583
